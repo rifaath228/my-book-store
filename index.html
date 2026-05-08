@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bookstore</title>
+  <style>
+    /* --- Simple styles (no frameworks, no variables) --- */
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Arial,Helvetica,sans-serif;background:#0f1330;color:#eef2ff}
+    a{color:inherit;text-decoration:none}
+
+    /* Navbar */
+    .navbar{position:sticky;top:0;background:rgba(15,19,48,.9);border-bottom:1px solid rgba(255,255,255,.12);backdrop-filter:blur(8px);z-index:10}
+    .nav-inner{max-width:1100px;margin:0 auto;display:flex;align-items:center;gap:12px;justify-content:space-between;padding:12px 16px}
+    .brand{font-weight:bold;display:flex;align-items:center;gap:8px}
+    .search{flex:1;display:flex;gap:8px;margin:0 12px}
+    .search input{flex:1;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.15);background:#121740;color:#eef2ff}
+    .btn{padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.15);background:#141a4a;color:#fff;cursor:pointer}
+    .btn.primary{background:#7cc0ff;color:#0b1230;border:none;font-weight:bold}
+
+    /* Filters */
+    .container{max-width:1100px;margin:0 auto;padding:16px}
+    .filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0}
+    .chip{padding:8px 12px;border-radius:999px;background:#141a4a;border:1px solid rgba(255,255,255,.12);color:#cfe0ff;cursor:pointer}
+    .chip.active{outline:2px solid #7cc0ff}
+    select{padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.15);background:#121740;color:#eef2ff;margin-left:auto}
+
+    /* Grid */
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+    .card{background:#141a4a;border:1px solid rgba(255,255,255,.1);border-radius:14px;overflow:hidden}
+    .cover{aspect-ratio:3/4;background:#0f1538;display:block}
+    .cover img{width:100%;height:100%;object-fit:cover;display:block}
+    .content{padding:12px}
+    .title{font-weight:700}
+    .author{color:#a9b3dc;font-size:14px}
+    .syn{color:#d6defa;font-size:14px;opacity:.95}
+    .row{display:flex;align-items:center;justify-content:space-between;margin-top:8px}
+    .genre{background:#0f1538;color:#c6d2ff;padding:3px 8px;border-radius:8px;border:1px solid rgba(255,255,255,.12);font-size:12px}
+    .price{font-weight:800;color:#8be28b}
+    .actions{display:flex;gap:8px;margin-top:10px;align-items:center}
+    .qty{display:flex;gap:6px;align-items:center}
+    .qty button{width:28px;height:28px;border-radius:8px;border:1px solid rgba(255,255,255,.15);background:#0f1538;color:#fff}
+
+    /* Cart drawer */
+    .cart-btn{position:relative}
+    .badge{position:absolute;top:-6px;right:-6px;background:#ff6b6b;color:#fff;min-width:18px;height:18px;border-radius:999px;display:grid;place-items:center;font-size:12px;font-weight:bold}
+    .drawer{position:fixed;right:0;top:0;height:100%;width:340px;max-width:95%;background:#101746;border-left:1px solid rgba(255,255,255,.12);transform:translateX(100%);transition:.25s;z-index:20;display:flex;flex-direction:column}
+    .drawer.open{transform:translateX(0)}
+    .drawer header,.drawer footer{padding:12px;border-bottom:1px solid rgba(255,255,255,.12)}
+    .drawer footer{border-bottom:none;border-top:1px solid rgba(255,255,255,.12);margin-top:auto}
+    .items{padding:12px;display:flex;flex-direction:column;gap:10px;overflow:auto}
+    .cart-item{display:grid;grid-template-columns:56px 1fr auto;gap:8px;align-items:center;border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:8px;background:#141a4a}
+    .thumb{width:56px;height:74px;border-radius:6px;background:#0f1538;display:grid;place-items:center;color:#a9b3dc;font-weight:bold}
+    .muted{color:#a9b3dc;font-size:14px}
+
+    @media(max-width:700px){.nav-links{display:none}.search{margin:0}}
+  </style>
+</head>
+<body>
+  <!-- Navbar -->
+  <nav class="navbar">
+    <div class="nav-inner">
+      <div class="brand">📚Bookstore</div>
+      <div class="search" role="search">
+        <input id="search" type="text" placeholder="Search title, author, keywords" />
+        <button class="btn" id="clearSearch">Clear</button>
+      </div>
+      <button class="btn primary cart-btn" id="openCart">Cart <span class="badge" id="cartCount">0</span></button>
+    </div>
+  </nav>
+
+  <main class="container">
+    <!-- Filters -->
+    <section class="filters">
+      <b>Genres:</b>
+      <div id="chips"></div>
+      <select id="sortBy">
+        <option value="pop">Popularity</option>
+        <option value="price-asc">Price: Low → High</option>
+        <option value="price-desc">Price: High → Low</option>
+        <option value="title-asc">Title: A → Z</option>
+      </select>
+    </section>
+
+    <!-- Catalog -->
+    <section id="grid" class="grid"></section>
+  </main>
+
+  <!-- Cart Drawer -->
+  <aside id="drawer" class="drawer" role="dialog" aria-modal="true">
+    <header style="display:flex;justify-content:space-between;align-items:center">
+      <h3>Your Cart</h3>
+      <button class="btn" id="closeCart">✕</button>
+    </header>
+    <div id="cartItems" class="items"></div>
+    <footer>
+      <div class="row"><b>Total</b><b id="cartTotal">₹0</b></div>
+      <button class="btn primary" id="checkout">Checkout</button>
+      <button class="btn" id="clearCart">Clear Cart</button>
+    </footer>
+  </aside>
+
+  <script>
+    // --- Simple data ---
+    var books = [
+      {id:1,title:"The Silent Patient",author:"Alex Michaelides",genre:"Thriller",price:399,img:"https://picsum.photos/seed/silent/480/640",synopsis:"A psychologist tries to uncover why a woman stopped speaking." ,pop:90},
+      {id:2,title:"Project Hail Mary",author:"Andy Weir",genre:"Sci-Fi",price:599,img:"https://picsum.photos/seed/hail/480/640",synopsis:"An astronaut wakes up alone and must save Earth.",pop:98},
+      {id:3,title:"Atomic Habits",author:"James Clear",genre:"Self-Help",price:499,img:"https://picsum.photos/seed/habits/480/640",synopsis:"Small habits that lead to big results.",pop:100},
+      {id:4,title:"The Alchemist",author:"Paulo Coelho",genre:"Fiction",price:299,img:"https://picsum.photos/seed/alch/480/640",synopsis:"A shepherd follows his dreams.",pop:95},
+      {id:5,title:"Sapiens",author:"Yuval Noah Harari",genre:"Non-Fiction",price:799,img:"https://picsum.photos/seed/sapiens/480/640",synopsis:"A brief history of humankind.",pop:92},
+      {id:6,title:"Circe",author:"Madeline Miller",genre:"Fantasy",price:549,img:"https://picsum.photos/seed/circe/480/640",synopsis:"A retelling of the Greek myth.",pop:85},
+      {id:7,title:"The Midnight Library",author:"Matt Haig",genre:"Fiction",price:399,img:"https://picsum.photos/seed/midnight/480/640",synopsis:"A woman explores alternate lives.",pop:88},
+      {id:8,title:"Becoming",author:"Michelle Obama",genre:"Biography",price:699,img:"https://picsum.photos/seed/becoming/480/640",synopsis:"The former First Lady's memoir.",pop:80},
+      {id:9,title:"The Girl with the Dragon Tattoo",author:"Stieg Larsson",genre:"Mystery",price:449,img:"https://picsum.photos/seed/dragon/480/640",synopsis:"A journalist and a hacker investigate a cold case.",pop:83},
+      {id:10,title:"Dune",author:"Frank Herbert",genre:"Sci-Fi",price:599,img:"https://picsum.photos/seed/dune/480/640",synopsis:"Politics and destiny on planet Arrakis.",pop:97},
+      {id:11,title:"Pride and Prejudice",author:"Jane Austen",genre:"Romance",price:349,img:"https://picsum.photos/seed/pride/480/640",synopsis:"Love and manners in Regency England.",pop:78},
+      {id:12,title:"Educated",author:"Tara Westover",genre:"Memoir",price:499,img:"https://picsum.photos/seed/educated/480/640",synopsis:"A quest for education against all odds.",pop:82}
+    ];
+
+    // --- State ---
+    var searchText = "";
+    var selectedGenres = []; // simple array of strings
+    var sortBy = "pop";
+    var cart = loadCart(); // {id: qty}
+
+    // --- Elements ---
+    var grid = document.getElementById("grid");
+    var chips = document.getElementById("chips");
+    var searchInput = document.getElementById("search");
+    var clearSearchBtn = document.getElementById("clearSearch");
+    var sortSelect = document.getElementById("sortBy");
+
+    var drawer = document.getElementById("drawer");
+    var openCartBtn = document.getElementById("openCart");
+    var closeCartBtn = document.getElementById("closeCart");
+    var cartItems = document.getElementById("cartItems");
+    var cartTotal = document.getElementById("cartTotal");
+    var cartCount = document.getElementById("cartCount");
+    var checkoutBtn = document.getElementById("checkout");
+    var clearCartBtn = document.getElementById("clearCart");
+
+    // --- Build genre chips ---
+    function uniqueGenres(){
+      var list = [];
+      for(var i=0;i<books.length;i++){
+        if(list.indexOf(books[i].genre)===-1){ list.push(books[i].genre); }
+      }
+      list.sort();
+      return list;
+    }
+
+    function renderChips(){
+      chips.innerHTML = "";
+      // All chip
+      var allBtn = document.createElement("button");
+      allBtn.className = "chip" + (selectedGenres.length===0?" active":"");
+      allBtn.textContent = "All";
+      allBtn.onclick = function(){ selectedGenres = []; render(); };
+      chips.appendChild(allBtn);
+
+      var genres = uniqueGenres();
+      for(var i=0;i<genres.length;i++){
+        (function(g){
+          var btn = document.createElement("button");
+          var isOn = selectedGenres.indexOf(g) !== -1;
+          btn.className = "chip" + (isOn?" active":"");
+          btn.textContent = g;
+          btn.onclick = function(){
+            var k = selectedGenres.indexOf(g);
+            if(k===-1) selectedGenres.push(g); else selectedGenres.splice(k,1);
+            render();
+          };
+          chips.appendChild(btn);
+        })(genres[i]);
+      }
+    }
+
+    // --- Filtering + sorting ---
+    function getFiltered(){
+      var q = searchText.toLowerCase();
+      var list = [];
+      for(var i=0;i<books.length;i++){
+        var b = books[i];
+        var inGenre = (selectedGenres.length===0) || (selectedGenres.indexOf(b.genre)!==-1);
+        var text = (b.title+" "+b.author+" "+b.synopsis+" "+b.genre).toLowerCase();
+        var inSearch = (q==="") || (text.indexOf(q)!==-1);
+        if(inGenre && inSearch){ list.push(b); }
+      }
+      if(sortBy==="price-asc"){ list.sort(function(a,b){return a.price-b.price}); }
+      else if(sortBy==="price-desc"){ list.sort(function(a,b){return b.price-a.price}); }
+      else if(sortBy==="title-asc"){ list.sort(function(a,b){return a.title.localeCompare(b.title)}); }
+      else { list.sort(function(a,b){return b.pop-a.pop}); }
+      return list;
+    }
+
+    // --- Render books ---
+    function renderBooks(){
+      var list = getFiltered();
+      grid.innerHTML = "";
+      if(list.length===0){ grid.innerHTML = '<div class="muted" style="grid-column:1/-1">No books found.</div>'; return; }
+      for(var i=0;i<list.length;i++){
+        var b = list[i];
+        var card = document.createElement("article");
+        card.className = "card";
+        card.innerHTML =
+          '<div class="cover"><img src="'+(b.img||'')+'" alt="'+escapeHtml(b.title)+'" loading="lazy" onerror="this.src=\'https://picsum.photos/seed/fallback/480/640\'"/></div>'+
+          '<div class="content">'+
+            '<div class="title">'+escapeHtml(b.title)+'</div>'+
+            '<div class="author">by '+escapeHtml(b.author)+'</div>'+
+            '<div class="syn">'+escapeHtml(b.synopsis)+'</div>'+
+            '<div class="row">'+
+              '<span class="genre">'+escapeHtml(b.genre)+'</span>'+
+              '<span class="price">₹'+b.price+'</span>'+
+            '</div>'+
+            '<div class="actions">'+
+              '<button class="btn primary" data-add="'+b.id+'">Add to Cart</button>'+
+              '<div class="qty">'+
+                '<button data-dec="'+b.id+'">-</button>'+
+                '<span id="qty-'+b.id+'">'+(cart[b.id]||0)+'</span>'+
+                '<button data-inc="'+b.id+'">+</button>'+
+              '</div>'+
+            '</div>'+
+          '</div>';
+        grid.appendChild(card);
+      }
+    }
+
+    // --- Cart ---
+    function modifyCart(id, delta){
+      var current = cart[id]||0;
+      var next = current + delta;
+      if(next<=0){ delete cart[id]; } else { cart[id] = next; }
+      saveCart();
+      var s1 = document.getElementById('qty-'+id); if(s1){ s1.textContent = cart[id]||0; }
+      var s2 = document.getElementById('cqty-'+id); if(s2){ s2.textContent = cart[id]||0; }
+      renderCart();
+    }
+
+    function cartQuantity(){
+      var total = 0; for(var id in cart){ total += cart[id]; } return total;
+    }
+    function cartSum(){
+      var sum = 0; for(var id in cart){
+        var book = findBook(+id); if(book) sum += book.price * cart[id];
+      } return sum;
+    }
+
+    function renderCart(){
+      cartItems.innerHTML = "";
+      var hasItems = false;
+      for(var id in cart){ if(cart[id]>0){ hasItems = true; break; } }
+      if(!hasItems){ cartItems.innerHTML = '<div class="muted">Your cart is empty.</div>'; }
+
+      for(var id in cart){
+        if(cart[id]<=0) continue;
+        var b = findBook(+id);
+        var item = document.createElement("div");
+        item.className = "cart-item";
+        item.innerHTML =
+          '<div class="thumb">'+initials(b.title)+'</div>'+
+          '<div>'+
+            '<div style="font-weight:700">'+escapeHtml(b.title)+'</div>'+
+            '<div class="muted">'+escapeHtml(b.author)+' • '+escapeHtml(b.genre)+'</div>'+
+            '<div class="muted">₹'+b.price+' × '+cart[id]+' = <b>₹'+(b.price*cart[id])+'</b></div>'+
+          '</div>'+
+          '<div class="qty">'+
+            '<button data-dec="'+b.id+'">-</button>'+
+            '<span id="cqty-'+b.id+'">'+cart[id]+'</span>'+
+            '<button data-inc="'+b.id+'">+</button>'+
+            '<button class="btn" data-remove="'+b.id+'" title="Remove">🗑️</button>'+
+          '</div>';
+        cartItems.appendChild(item);
+      }
+
+      cartTotal.textContent = '₹'+cartSum();
+      cartCount.textContent = cartQuantity();
+    }
+
+    function findBook(id){
+      for(var i=0;i<books.length;i++){ if(books[i].id===id) return books[i]; }
+      return null;
+    }
+
+    // --- Local storage ---
+    function saveCart(){ localStorage.setItem('simple_bookstore_cart', JSON.stringify(cart)); }
+    function loadCart(){ try{ var x = localStorage.getItem('simple_bookstore_cart'); return x? JSON.parse(x): {}; }catch(e){ return {}; } }
+
+    // --- Helpers ---
+    function initials(str){
+      var parts = str.split(" ");
+      var a = parts[0]? parts[0][0].toUpperCase():"";
+      var b = parts[1]? parts[1][0].toUpperCase():"";
+      return a+b;
+    }
+    function escapeHtml(s){ return String(s).replace(/[&<>"']/g,function(c){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#039;'}[c]); }); }
+
+    // --- Events ---
+    // Search
+    searchInput.addEventListener('input', function(e){ searchText = e.target.value; renderBooks(); });
+    clearSearchBtn.addEventListener('click', function(){ searchText=''; searchInput.value=''; renderBooks(); });
+
+    // Sort
+    sortSelect.addEventListener('change', function(e){ sortBy = e.target.value; renderBooks(); });
+
+    // Grid buttons (event delegation)
+    grid.addEventListener('click', function(e){
+      var id;
+      if(e.target.getAttribute('data-add')){ id = +e.target.getAttribute('data-add'); modifyCart(id, 1); }
+      if(e.target.getAttribute('data-inc')){ id = +e.target.getAttribute('data-inc'); modifyCart(id, 1); }
+      if(e.target.getAttribute('data-dec')){ id = +e.target.getAttribute('data-dec'); modifyCart(id, -1); }
+    });
+
+    // Drawer controls
+    openCartBtn.addEventListener('click', function(){ drawer.classList.add('open'); });
+    closeCartBtn.addEventListener('click', function(){ drawer.classList.remove('open'); });
+
+    // Cart item buttons
+    cartItems.addEventListener('click', function(e){
+      var id;
+      if(e.target.getAttribute('data-inc')){ id = +e.target.getAttribute('data-inc'); modifyCart(id, 1); }
+      if(e.target.getAttribute('data-dec')){ id = +e.target.getAttribute('data-dec'); modifyCart(id, -1); }
+      if(e.target.getAttribute('data-remove')){ id = +e.target.getAttribute('data-remove'); delete cart[id]; saveCart(); render(); }
+    });
+
+    // Checkout / clear
+    checkoutBtn.addEventListener('click', function(){
+      if(cartQuantity()===0){ alert('Your cart is empty.'); return; }
+      if(confirm('Proceed to payment for ₹'+cartSum()+'?')){
+        alert('Payment successful!');
+        cart = {}; saveCart(); render(); drawer.classList.remove('open');
+      }
+    });
+    clearCartBtn.addEventListener('click', function(){ if(confirm('Clear all items?')){ cart = {}; saveCart(); render(); } });
+
+    // --- Render all ---
+    function render(){ renderChips(); renderBooks(); renderCart(); }
+    render();
+  </script>
+</body>
+</html>
